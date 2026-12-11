@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/Button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/Card"
 import { Input } from "@/components/ui/Input"
 import { Label } from "@/components/ui/Label"
+import { PhoneInput } from "@/components/ui/PhoneInput"
+import { validatePhoneNumber } from "@/lib/phone"
 import { ShoppingCart, Truck, Check } from "lucide-react"
 
 // Mock book data
@@ -71,6 +73,11 @@ export default function BooksPage() {
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault()
+        const phoneCheck = validatePhoneNumber(formData.phone)
+        if (!phoneCheck.valid) {
+            alert(phoneCheck.error || "Please enter a valid phone number.")
+            return
+        }
         alert("Order functionality coming soon! This is a demo.")
         // Here we would call the order API
     }
@@ -214,10 +221,10 @@ export default function BooksPage() {
 
                                                 <div className="space-y-2">
                                                     <Label htmlFor="phone">Phone Number</Label>
-                                                    <Input
+                                                    <PhoneInput
                                                         id="phone"
                                                         value={formData.phone}
-                                                        onChange={e => setFormData({ ...formData, phone: e.target.value })}
+                                                        onChange={val => setFormData({ ...formData, phone: val })}
                                                         required
                                                     />
                                                 </div>

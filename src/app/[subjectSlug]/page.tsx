@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { auth } from "@/auth";
+import { getUserUnlockedContentIds } from "@/lib/topic-unlocks";
 import SubjectClient from "./SubjectClient";
 
 interface SubjectPageProps {
@@ -53,8 +54,13 @@ const SubjectPage = async ({ params }: SubjectPageProps) => {
                 },
                 include: {
                     contents: {
-                        where: { type: "NOTES" },
-                        take: 1
+                        orderBy: { order: "asc" },
+                        select: {
+                            id: true,
+                            title: true,
+                            type: true,
+                            isFree: true,
+                        }
                     }
                 }
             }
@@ -68,6 +74,7 @@ const SubjectPage = async ({ params }: SubjectPageProps) => {
     // Determine user access
     const session = await auth();
     let hasAccess = false;
+    const currentBoard = (subject as any).board || boardFromSlug;
 
     if (session?.user?.id) {
         // Check if user has active subscription for this subject or full access
@@ -76,17 +83,44 @@ const SubjectPage = async ({ params }: SubjectPageProps) => {
                 userId: session.user.id,
                 isActive: true,
                 endsAt: { gt: new Date() },
-                OR: [
-                    { planType: "FULL_ACCESS", class: null },         // Combo: unlocks ALL classes
-                    { planType: "FULL_ACCESS", class: classLevel },   // Premium: unlocks specific class only
-                    { subjectId: subject.id }                          // Subject-specific plan
-                ]
+                OR: currentBoard === "IGCSE"
+                    ? [
+                        { planType: "IGCSE_FULL" },
+                        { planType: "FULL_ACCESS", class: null },
+                        { subjectId: subject.id }
+                    ]
+                    : [
+                        { planType: "FULL_ACCESS", class: null },         // Combo: unlocks ALL classes
+                        { planType: "FULL_ACCESS", class: classLevel },   // Premium: unlocks specific class only
+                        { subjectId: subject.id }                          // Subject-specific plan
+                    ]
             }
         });
         if (subscription) hasAccess = true;
     }
 
-    const currentBoard = (subject as any).board || boardFromSlug;
+    const [unlockedContentIds, contentPriceRows] = await Promise.all([
+        getUserUnlockedContentIds(session?.user?.id),
+        prisma.$queryRawUnsafe<Array<{ id: string; price: number | null }>>(
+            'SELECT c.id, c.price FROM "Content" c JOIN "Chapter" ch ON c."chapterId" = ch.id WHERE ch."subjectId" = $1',
+            subject.id
+        ),
+    ]);
+
+    const priceMap = new Map(
+        contentPriceRows.map((r) => [r.id, r.price !== null && r.price !== undefined ? Number(r.price) : null])
+    );
+
+    const subjectWithPrices = {
+        ...subject,
+        chapters: subject.chapters.map((ch) => ({
+            ...ch,
+            contents: ch.contents.map((c) => ({
+                ...c,
+                price: priceMap.get(c.id) ?? null,
+            })),
+        })),
+    };
     const seoTitle = `${currentBoard} Class ${subject.class} ${subject.name} Notes & Test Papers`;
     const title = `${currentBoard} Class ${subject.class} ${subject.name}`;
 
@@ -108,7 +142,13 @@ const SubjectPage = async ({ params }: SubjectPageProps) => {
                 <h1 className="text-2xl sm:text-3xl font-bold mb-3">{seoTitle}</h1>
                 <p className="text-muted-foreground mb-8 max-w-2xl">{subject.description}</p>
 
-                <SubjectClient subject={subject} hasAccess={hasAccess} subjectSlug={subjectSlug} />
+                <SubjectClient
+                    subject={subjectWithPrices}
+                    hasAccess={hasAccess}
+                    subjectSlug={subjectSlug}
+                    board={currentBoard}
+                    unlockedContentIds={Array.from(unlockedContentIds)}
+                />
 
             </div>
         </section>

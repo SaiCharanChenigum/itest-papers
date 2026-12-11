@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
-import { getPricingRates } from "@/lib/pricing";
+import { getPricingRates, PLAN_LABELS, type PricingRates } from "@/lib/pricing";
 
 export async function GET() {
     try {
@@ -20,6 +20,22 @@ export async function GET() {
     }
 }
 
+async function upsertPricingPlan(planKey: string, price: number) {
+    const label = PLAN_LABELS[planKey as keyof PricingRates] || planKey;
+    const id = `plan_${planKey.toLowerCase()}`;
+    await prisma.$executeRawUnsafe(
+        `INSERT INTO "PricingPlan" (id, "planKey", name, price, "createdAt", "updatedAt")
+         VALUES ($1, $2, $3, $4, NOW(), NOW())
+         ON CONFLICT ("planKey") DO UPDATE SET
+            price = EXCLUDED.price,
+            "updatedAt" = NOW()`,
+        id,
+        planKey,
+        label,
+        price
+    );
+}
+
 export async function PUT(req: NextRequest) {
     try {
         const session = await auth();
@@ -29,31 +45,22 @@ export async function PUT(req: NextRequest) {
 
         const body = await req.json();
 
-        // Supports batch update: { rates: { CLASS_9_FULL: 299, CLASS_10_FULL: 299, ALL_ACCESS: 499 } }
+        // Supports batch update: { rates: { SINGLE_TOPIC: 49, CLASS_9_FULL: 299, ... } }
         if (body.rates && typeof body.rates === "object") {
             for (const [planKey, price] of Object.entries(body.rates)) {
                 const numericPrice = Number(price);
                 if (!isNaN(numericPrice) && numericPrice >= 0) {
-                    await prisma.$executeRawUnsafe(
-                        'UPDATE "PricingPlan" SET price = $1, "updatedAt" = NOW() WHERE "planKey" = $2',
-                        numericPrice,
-                        planKey
-                    );
+                    await upsertPricingPlan(planKey, numericPrice);
                 }
             }
-        } 
+        }
         // Or single update: { planKey: "CLASS_9_FULL", price: 299 }
         else if (body.planKey && body.price !== undefined) {
             const numericPrice = Number(body.price);
             if (isNaN(numericPrice) || numericPrice < 0) {
                 return new NextResponse("Invalid price amount", { status: 400 });
             }
-
-            await prisma.$executeRawUnsafe(
-                'UPDATE "PricingPlan" SET price = $1, "updatedAt" = NOW() WHERE "planKey" = $2',
-                numericPrice,
-                body.planKey
-            );
+            await upsertPricingPlan(body.planKey, numericPrice);
         } else {
             return new NextResponse("Missing rates data", { status: 400 });
         }
@@ -65,4 +72,3 @@ export async function PUT(req: NextRequest) {
         return new NextResponse("Internal Server Error", { status: 500 });
     }
 }
-

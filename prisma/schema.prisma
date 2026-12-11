@@ -134,6 +134,7 @@ model Content {
   type        String      // e.g., NOTES, TEST_PAPER, SOLUTION, or any custom slot name
   fileUrl     String      // Path or URL to PDF file
   isFree      Boolean     @default(false)
+  price       Float?      // Individual topic unlock price in INR
   order       Int         @default(0) // Display order within chapter
 
   chapterId String
@@ -217,17 +218,19 @@ enum PaymentStatus {
 // ==========================================
 
 model CartItem {
-  id        String   @id @default(cuid())
-  userId    String
-  chapterId String
-  quantity  Int      @default(1)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id           String   @id @default(cuid())
+  userId       String
+  chapterId    String
+  materialType String?  @default("NOTES")
+  title        String?
+  quantity     Int      @default(1)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   chapter Chapter @relation(fields: [chapterId], references: [id], onDelete: Cascade)
 
-  @@unique([userId, chapterId])
+  @@unique([userId, chapterId, materialType])
   @@map("cart_items")
 }
 
@@ -272,11 +275,13 @@ model DeliveryOrder {
 }
 
 model OrderItem {
-  id        String   @id @default(cuid())
-  orderId   String
-  chapterId String
-  quantity  Int
-  priceAt   Float    // ₹99 per chapter
+  id           String   @id @default(cuid())
+  orderId      String
+  chapterId    String
+  materialType String?  @default("NOTES")
+  title        String?
+  quantity     Int
+  priceAt      Float    // ₹99 per booklet
 
   order   DeliveryOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
   chapter Chapter       @relation(fields: [chapterId], references: [id])
@@ -317,5 +322,35 @@ model PricingPlan {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
+
+model SocialSettings {
+  id                  String   @id @default("current")
+  whatsapp            String   @default("")
+  instagram           String   @default("")
+  youtube             String   @default("")
+  x                   String   @default("")
+  facebook            String   @default("")
+  linkedin            String   @default("")
+  telegram            String   @default("")
+  whatsappChatNumber  String   @default("")
+  whatsappChatMessage String   @default("")
+  updatedAt           DateTime @default(now()) @updatedAt
+}
+
+model BlogPost {
+  id            String   @id @default(cuid())
+  title         String
+  slug          String   @unique
+  excerpt       String
+  content       String
+  coverImage    String?
+  coverPublicId String?
+  category      String   @default("Study Tips")
+  authorName    String   @default("iTestPapers Team")
+  isPublished   Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
 
 

@@ -10,6 +10,7 @@ type Content = {
     type: string;
     fileUrl: string;
     isFree: boolean;
+    price?: number | null;
 };
 
 type Chapter = {
@@ -657,7 +658,7 @@ export default function ContentManagerClient({ initialSubjects }: { initialSubje
                                                                     <form className="p-3 bg-slate-50 flex flex-col gap-3" onSubmit={(e) => handleEditPDF(e, pdf.id, chapter.id, subject.id)}>
                                                                         <div className="flex flex-col sm:flex-row gap-2">
                                                                             <input required type="text" name="title" defaultValue={pdf.title} className="flex-1 text-sm border-slate-300 rounded p-1.5 border" placeholder="PDF Title" />
-                                                                            <div className="flex gap-2 items-center">
+                                                                            <div className="flex gap-2 items-center flex-wrap">
                                                                                 <input 
                                                                                     type="text" 
                                                                                     name="type" 
@@ -666,6 +667,19 @@ export default function ContentManagerClient({ initialSubjects }: { initialSubje
                                                                                     placeholder="Slot Type" 
                                                                                     title="Slot / Category Type"
                                                                                 />
+                                                                                <div className="relative w-24">
+                                                                                    <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-slate-400 font-semibold">₹</span>
+                                                                                    <input
+                                                                                        type="number"
+                                                                                        name="price"
+                                                                                        min="0"
+                                                                                        step="1"
+                                                                                        defaultValue={pdf.price ?? ""}
+                                                                                        className="w-full text-xs border-slate-300 rounded p-1.5 pl-5 border font-semibold"
+                                                                                        placeholder="Price"
+                                                                                        title="Topic Unlock Price (₹)"
+                                                                                    />
+                                                                                </div>
                                                                                 <label className="text-xs flex items-center gap-1 bg-white px-2 py-1.5 border border-slate-300 rounded cursor-pointer whitespace-nowrap">
                                                                                     <input type="checkbox" name="isFree" value="true" defaultChecked={pdf.isFree} className="h-3 w-3" />
                                                                                     Free
@@ -684,9 +698,15 @@ export default function ContentManagerClient({ initialSubjects }: { initialSubje
                                                                 ) : (
                                                                     <div className="flex items-center justify-between p-3">
                                                                         <div>
-                                                                            <p className="font-medium text-sm text-slate-800">
-                                                                                {pdf.title} 
-                                                                                {pdf.isFree && <span className="ml-2 text-[10px] bg-green-100 text-green-700 px-2 py-0.5 rounded-full uppercase font-bold">Free</span>}
+                                                                            <p className="font-medium text-sm text-slate-800 flex flex-wrap items-center gap-1.5">
+                                                                                <span>{pdf.title}</span>
+                                                                                {pdf.isFree ? (
+                                                                                    <span className="text-[10px] bg-green-100 text-green-700 px-2 py-0.5 rounded-full uppercase font-bold">Free</span>
+                                                                                ) : pdf.price !== null && pdf.price !== undefined && Number(pdf.price) > 0 ? (
+                                                                                    <span className="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-bold">₹{pdf.price}</span>
+                                                                                ) : (
+                                                                                    <span className="text-[10px] bg-red-100 text-red-700 px-2 py-0.5 rounded-full font-bold">Price not set</span>
+                                                                                )}
                                                                             </p>
                                                                             <a href={pdf.fileUrl} target="_blank" rel="noreferrer" className="text-xs text-blue-500 hover:underline truncate block max-w-xs">{pdf.fileUrl}</a>
                                                                         </div>
@@ -705,7 +725,19 @@ export default function ContentManagerClient({ initialSubjects }: { initialSubje
                                                                     <input type="hidden" name="type" value={type} />
                                                                     <input type="hidden" name="chapterId" value={chapter.id} />
                                                                     <input required type="text" name="title" className="flex-1 w-full text-sm border-slate-300 rounded p-1.5 border" placeholder={`PDF Title (e.g. ${chapter.title} ${label})`} />
-                                                                    <input required type="file" name="file" accept="application/pdf" className="w-full sm:w-48 text-xs p-1 border border-slate-300 rounded" />
+                                                                    <input required type="file" name="file" accept="application/pdf" className="w-full sm:w-44 text-xs p-1 border border-slate-300 rounded" />
+                                                                    <div className="relative w-full sm:w-24">
+                                                                        <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-slate-400 font-semibold">₹</span>
+                                                                        <input
+                                                                            type="number"
+                                                                            name="price"
+                                                                            min="0"
+                                                                            step="1"
+                                                                            className="w-full text-xs border-slate-300 rounded p-1.5 pl-5 border font-semibold"
+                                                                            placeholder="Price"
+                                                                            title="Topic Unlock Price (₹)"
+                                                                        />
+                                                                    </div>
                                                                     <label className="text-xs flex items-center gap-1 whitespace-nowrap">
                                                                         <input type="checkbox" name="isFree" value="true" className="h-3 w-3" />
                                                                         Free

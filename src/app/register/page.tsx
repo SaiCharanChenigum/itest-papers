@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/Label";
+import { PhoneInput } from "@/components/ui/PhoneInput";
+import { validatePhoneNumber } from "@/lib/phone";
 
 const RegisterPage = () => {
     const router = useRouter();
@@ -22,6 +24,12 @@ const RegisterPage = () => {
             return;
         }
 
+        const phoneCheck = validatePhoneNumber(form.phone);
+        if (!phoneCheck.valid) {
+            setError(phoneCheck.error || "Please enter a valid phone number");
+            return;
+        }
+
         setIsLoading(true);
 
         try {
@@ -31,8 +39,8 @@ const RegisterPage = () => {
                 body: JSON.stringify({
                     name: form.name,
                     email: form.email,
+                    phone: phoneCheck.e164,
                     password: form.password,
-                    // Note: API currently doesn't save phone or classLevel, but we can pass them in later if we update the schema
                 }),
             });
 
@@ -66,7 +74,12 @@ const RegisterPage = () => {
                         </div>
                         <div>
                             <Label htmlFor="phone">Phone Number</Label>
-                            <Input id="phone" type="tel" placeholder="+91 98765 43210" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} required />
+                            <PhoneInput
+                                id="phone"
+                                value={form.phone}
+                                onChange={(val) => setForm({ ...form, phone: val })}
+                                required
+                            />
                         </div>
                         <div>
                             <Label>Class</Label>

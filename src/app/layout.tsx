@@ -3,6 +3,7 @@ import { Inter } from "next/font/google"
 import "./globals.css"
 import Header from "@/components/Header"
 import Footer from "@/components/Footer"
+import WhatsAppFloat from "@/components/WhatsAppFloat"
 import Providers from "@/components/Providers"
 
 const inter = Inter({
@@ -30,6 +31,7 @@ export default function RootLayout({
               {children}
             </div>
             <Footer />
+            <WhatsAppFloat />
           </main>
         </Providers>
       </body>

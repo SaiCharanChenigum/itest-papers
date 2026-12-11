@@ -61,44 +61,49 @@ export function verifyRazorpaySignature(
  */
 export const SUBSCRIPTION_PLANS = {
     CLASS_9_BIOLOGY: {
-        name: "Class 9 Biology - Full Access",
+        name: "ICSE Class 9 Biology - Full Access",
         planType: "SUBJECT",
+        board: "ICSE",
         class: 9,
         subject: "Biology",
-        amount: 299,
+        amount: 199,
         duration: 365, // days
         description: "Complete access to all Biology content for Class 9"
     },
     CLASS_9_CHEMISTRY: {
-        name: "Class 9 Chemistry - Full Access",
+        name: "ICSE Class 9 Chemistry - Full Access",
         planType: "SUBJECT",
+        board: "ICSE",
         class: 9,
         subject: "Chemistry",
-        amount: 299,
+        amount: 199,
         duration: 365,
         description: "Complete access to all Chemistry content for Class 9"
     },
     CLASS_10_BIOLOGY: {
-        name: "Class 10 Biology - Full Access",
+        name: "ICSE Class 10 Biology - Full Access",
         planType: "SUBJECT",
+        board: "ICSE",
         class: 10,
         subject: "Biology",
-        amount: 299,
+        amount: 199,
         duration: 365,
         description: "Complete access to all Biology content for Class 10"
     },
     CLASS_10_CHEMISTRY: {
-        name: "Class 10 Chemistry - Full Access",
+        name: "ICSE Class 10 Chemistry - Full Access",
         planType: "SUBJECT",
+        board: "ICSE",
         class: 10,
         subject: "Chemistry",
-        amount: 299,
+        amount: 199,
         duration: 365,
         description: "Complete access to all Chemistry content for Class 10"
     },
     CLASS_9_FULL: {
         name: "Class 9 - Complete Package",
         planType: "FULL_ACCESS",
+        board: "ICSE",
         class: 9,
         subject: null,
         amount: 299,
@@ -108,6 +113,7 @@ export const SUBSCRIPTION_PLANS = {
     CLASS_10_FULL: {
         name: "Class 10 - Complete Package",
         planType: "FULL_ACCESS",
+        board: "ICSE",
         class: 10,
         subject: null,
         amount: 299,
@@ -117,10 +123,41 @@ export const SUBSCRIPTION_PLANS = {
     ALL_ACCESS: {
         name: "All Access - Classes 9 & 10",
         planType: "FULL_ACCESS",
+        board: "ICSE",
         class: null,
         subject: null,
         amount: 499,
         duration: 365,
         description: "Complete access to all subjects for both Class 9 and Class 10"
+    },
+    IGCSE_BIOLOGY: {
+        name: "IGCSE Biology - Full Access",
+        planType: "SUBJECT",
+        board: "IGCSE",
+        class: 10,
+        subject: "Biology",
+        amount: 299,
+        duration: 365,
+        description: "Complete access to IGCSE Biology notes and test papers"
+    },
+    IGCSE_CHEMISTRY: {
+        name: "IGCSE Chemistry - Full Access",
+        planType: "SUBJECT",
+        board: "IGCSE",
+        class: 10,
+        subject: "Chemistry",
+        amount: 299,
+        duration: 365,
+        description: "Complete access to IGCSE Chemistry notes and test papers"
+    },
+    IGCSE_FULL: {
+        name: "IGCSE - Complete Package (Bio & Chem)",
+        planType: "FULL_ACCESS",
+        board: "IGCSE",
+        class: null,
+        subject: null,
+        amount: 499,
+        duration: 365,
+        description: "Complete access to IGCSE Biology and Chemistry"
     }
 } as const

@@ -128,7 +128,67 @@ export default function SubscriptionTable({
                     <p className="text-sm mt-1">Try adjusting your search or filters.</p>
                 </div>
             ) : (
-                <div className="overflow-x-auto rounded-xl border border-border bg-white shadow-sm">
+                <>
+                    {/* Mobile Subscription Cards (visible on mobile, hidden on md+) */}
+                    <div className="md:hidden space-y-3">
+                        {filteredSubscriptions.map((sub) => {
+                            const startsAtDate = new Date(sub.startsAt);
+                            const endsAtDate = new Date(sub.endsAt);
+                            return (
+                                <div key={sub.id} className="p-4 bg-white rounded-xl border border-slate-200 shadow-xs space-y-3">
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div className="min-w-0 flex-1">
+                                            <h4 className="font-bold text-slate-900 text-sm truncate">{sub.user.name || "Anonymous User"}</h4>
+                                            <p className="text-xs text-slate-500 truncate">{sub.user.email}</p>
+                                            {sub.user.phone && <p className="text-xs text-slate-400 mt-0.5">{sub.user.phone}</p>}
+                                        </div>
+                                        {sub.isCurrentlyActive ? (
+                                            <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                                <CheckCircle2 className="h-3 w-3" />
+                                                Active ({sub.daysRemaining}d)
+                                            </span>
+                                        ) : (
+                                            <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-800 border border-red-200">
+                                                <AlertTriangle className="h-3 w-3" />
+                                                Expired
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    <div className="grid grid-cols-2 gap-2 text-xs pt-2.5 border-t border-slate-100">
+                                        <div>
+                                            <span className="text-[10px] uppercase font-bold text-slate-400 block">Plan</span>
+                                            <span className="font-semibold text-slate-800 flex items-center gap-1 mt-0.5">
+                                                <ShieldCheck className="h-3.5 w-3.5 text-primary" />
+                                                {sub.planName}
+                                            </span>
+                                        </div>
+                                        <div>
+                                            <span className="text-[10px] uppercase font-bold text-slate-400 block">Amount</span>
+                                            <span className="font-bold text-slate-900 text-sm mt-0.5 block">₹{sub.amount}</span>
+                                        </div>
+                                        <div>
+                                            <span className="text-[10px] uppercase font-bold text-slate-400 block">Purchased</span>
+                                            <span className="text-slate-600 font-medium">{format(startsAtDate, "dd MMM yyyy")}</span>
+                                        </div>
+                                        <div>
+                                            <span className="text-[10px] uppercase font-bold text-slate-400 block">1-Year Expiry</span>
+                                            <span className="text-slate-600 font-medium">{format(endsAtDate, "dd MMM yyyy")}</span>
+                                        </div>
+                                    </div>
+                                    {sub.payment?.razorpayPaymentId && (
+                                        <p className="text-[10px] text-slate-400 truncate pt-2 border-t border-slate-100 flex items-center gap-1">
+                                            <CreditCard className="h-3 w-3" />
+                                            Payment: {sub.payment.razorpayPaymentId}
+                                        </p>
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </div>
+
+                    {/* Desktop Subscription Table (hidden on mobile, visible on md+) */}
+                    <div className="hidden md:block overflow-x-auto rounded-xl border border-border bg-white shadow-sm">
                     <table className="w-full text-left text-sm">
                         <thead className="bg-muted/50 border-b text-xs font-semibold uppercase text-muted-foreground">
                             <tr>
@@ -223,6 +283,7 @@ export default function SubscriptionTable({
                         </tbody>
                     </table>
                 </div>
+            </>
             )}
         </div>
     );

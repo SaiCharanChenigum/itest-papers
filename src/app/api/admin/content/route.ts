@@ -17,7 +17,7 @@ export async function PUT(req: NextRequest) {
         }
 
         const body = await req.json();
-        const { id, title, isFree, type } = body;
+        const { id, title, isFree, type, price } = body;
 
         if (!id) {
             return new NextResponse("Missing id", { status: 400 });
@@ -32,7 +32,16 @@ export async function PUT(req: NextRequest) {
             }
         });
 
-        return NextResponse.json(content);
+        if (price !== undefined) {
+            const numericPrice = price === null || price === "" ? null : Number(price);
+            await prisma.$executeRawUnsafe(
+                'UPDATE "Content" SET price = $1 WHERE id = $2',
+                numericPrice,
+                id
+            );
+        }
+
+        return NextResponse.json({ ...content, ...(price !== undefined ? { price } : {}) });
     } catch (error) {
         console.error("[CONTENT_PUT]", error);
         return new NextResponse("Internal Error", { status: 500 });

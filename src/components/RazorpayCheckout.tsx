@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/Button"
 import { useSession } from "next-auth/react"
 import { useRouter } from "next/navigation"
 import { Loader2 } from "lucide-react"
+import { toast } from "sonner"
+import { ensurePaymentServiceEnabled } from "@/lib/payment-client"
 
 interface RazorpayCheckoutProps {
     planId: string
@@ -36,6 +38,11 @@ export default function RazorpayCheckout({
         setLoading(true)
 
         try {
+            const paymentEnabled = await ensurePaymentServiceEnabled()
+            if (!paymentEnabled) {
+                return
+            }
+
             // 1. Create Order
             const response = await fetch("/api/payment/create-order", {
                 method: "POST",
@@ -46,7 +53,11 @@ export default function RazorpayCheckout({
             const data = await response.json()
 
             if (!response.ok) {
-                throw new Error(data.message || "Failed to create order")
+                if (data.code === "PAYMENT_DISABLED") {
+                    toast.error(data.error || data.message)
+                    return
+                }
+                throw new Error(data.error || data.message || "Failed to create order")
             }
 
             // 2. Initialize Razorpay

@@ -16,7 +16,11 @@ export interface CartItem {
 interface CartContextType {
     cartItems: CartItem[];
     isLoading: boolean;
-    addToCart: (chapterId: string) => Promise<boolean>;
+    addToCart: (
+        chapterIdOrItems: string | Array<{ chapterId: string; materialType?: string; title?: string }>,
+        materialType?: string,
+        title?: string
+    ) => Promise<boolean>;
     updateQuantity: (cartItemId: string, newQuantity: number) => Promise<void>;
     removeFromCart: (cartItemId: string) => Promise<void>;
     clearCartLocal: () => void;
@@ -55,13 +59,21 @@ export function CartProvider({ children }: { children: ReactNode }) {
         fetchCart();
     }, [session?.user?.id]);
 
-    const addToCart = async (chapterId: string) => {
+    const addToCart = async (
+        chapterIdOrItems: string | Array<{ chapterId: string; materialType?: string; title?: string }>,
+        materialType?: string,
+        title?: string
+    ) => {
         if (!session) return false;
         try {
+            const payload = Array.isArray(chapterIdOrItems)
+                ? { items: chapterIdOrItems }
+                : { chapterId: chapterIdOrItems, materialType, title };
+
             const res = await fetch("/api/cart", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ chapterId })
+                body: JSON.stringify(payload)
             });
             const data = await res.json();
             if (data.success) {

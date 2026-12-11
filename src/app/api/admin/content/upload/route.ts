@@ -23,9 +23,23 @@ export async function POST(req: NextRequest) {
         const chapterId = formData.get("chapterId") as string;
         const type = (formData.get("type") as any) || "NOTES";
         const isFree = formData.get("isFree") === "true";
+        const rawPrice = formData.get("price") as string | null;
 
         if (!title || (!chapterId && !contentId)) {
             return new NextResponse("Missing required fields", { status: 400 });
+        }
+
+        let parsedPrice: number | null = null;
+        if (rawPrice !== null && rawPrice.trim() !== "") {
+            const num = Number(rawPrice);
+            if (isNaN(num) || num < 0) {
+                return new NextResponse("Invalid topic price", { status: 400 });
+            }
+            parsedPrice = num;
+        }
+
+        if (!isFree && (parsedPrice === null || parsedPrice <= 0)) {
+            return new NextResponse("Please enter a valid topic price (₹) greater than 0", { status: 400 });
         }
 
         let fileUrl: string | undefined;
@@ -51,7 +65,7 @@ export async function POST(req: NextRequest) {
         if (contentId) {
             // Update mode
             const existingContent = await prisma.content.findUnique({ where: { id: contentId } });
-            
+
             // If replacing file, delete old from Cloudinary
             if (fileUrl && existingContent?.fileUrl.includes("cloudinary.com")) {
                 const publicIdMatch = existingContent.fileUrl.match(/\/upload\/(?:v\d+\/)?(.+)$/);
@@ -71,10 +85,17 @@ export async function POST(req: NextRequest) {
                     title,
                     type,
                     isFree,
-                    ...(fileUrl && { fileUrl }) // Only update fileUrl if a new file was uploaded
+                    ...(fileUrl && { fileUrl })
                 }
             });
-            return NextResponse.json(updatedContent);
+
+            await prisma.$executeRawUnsafe(
+                'UPDATE "Content" SET price = $1 WHERE id = $2',
+                parsedPrice,
+                updatedContent.id
+            );
+
+            return NextResponse.json({ ...updatedContent, price: parsedPrice });
 
         } else {
             // Create mode
@@ -90,7 +111,14 @@ export async function POST(req: NextRequest) {
                     chapterId
                 }
             });
-            return NextResponse.json(content);
+
+            await prisma.$executeRawUnsafe(
+                'UPDATE "Content" SET price = $1 WHERE id = $2',
+                parsedPrice,
+                content.id
+            );
+
+            return NextResponse.json({ ...content, price: parsedPrice });
         }
 
     } catch (error) {

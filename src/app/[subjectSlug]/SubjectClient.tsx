@@ -1,124 +1,130 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import { Lock, Eye, FileText, ArrowRight, ShoppingCart, Check, Mail } from "lucide-react";
-import { Button } from "@/components/ui/Button";
+import { Lock, Eye, ArrowRight, Mail } from "lucide-react";
 import { NavButton } from "@/components/ui/NavButton";
-import { useCart } from "@/context/CartContext";
+import { useUnlock } from "@/context/UnlockContext";
 
 interface SubjectClientProps {
     subject: any;
     hasAccess: boolean;
     subjectSlug: string;
+    board?: string;
+    unlockedContentIds?: string[];
 }
 
-export default function SubjectClient({ subject, hasAccess, subjectSlug }: SubjectClientProps) {
-    const { addToCart, cartItems } = useCart();
-    const [addingToCartId, setAddingToCartId] = useState<string | null>(null);
+const formatSlotLabel = (type: string) => {
+    if (!type) return "Notes";
+    return type
+        .replace(/_/g, " ")
+        .toLowerCase()
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+};
 
-    const handleAddToCart = async (chapterId: string) => {
-        setAddingToCartId(chapterId);
-        await addToCart(chapterId);
-        setAddingToCartId(null);
+export default function SubjectClient({
+    subject,
+    hasAccess,
+    subjectSlug,
+    board = "ICSE",
+    unlockedContentIds = [],
+}: SubjectClientProps) {
+    const { openChapterUnlockModal } = useUnlock();
+    const unlockedSet = new Set(unlockedContentIds);
+
+    const handleOpenUnlock = (ch: any) => {
+        const topics = (ch.contents || []).map((c: any) => ({
+            contentId: c.id,
+            title: c.title,
+            type: c.type,
+            label: formatSlotLabel(c.type),
+            exists: true,
+            isUnlocked: hasAccess || Boolean(c.isFree) || unlockedSet.has(c.id),
+            price: c.price !== null && c.price !== undefined ? Number(c.price) : null,
+        }));
+
+        openChapterUnlockModal({
+            chapterId: ch.id,
+            chapterTitle: ch.title,
+            subjectName: subject.name,
+            subjectClass: subject.class,
+            board,
+            subjectSlug,
+            topics,
+        });
     };
 
     return (
-        <div className="overflow-x-auto">
-            <table className="w-full">
-                <thead>
-                    <tr className="border-b border-border text-left">
-                        <th className="py-3 px-4 text-sm font-semibold">Chapter</th>
-                        <th className="py-3 px-4 text-sm font-semibold text-center">Notes</th>
-                        <th className="py-3 px-4 text-sm font-semibold text-center">Test Paper</th>
-                        <th className="py-3 px-4 text-sm font-semibold text-center">Status</th>
-                        <th className="py-3 px-4 text-sm font-semibold text-center">Delivery</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {subject.chapters.map((ch: any, index: number) => {
-                        const isFree = index === 0;
-                        const unlocked = isFree || hasAccess;
-                        const inCart = cartItems.some(item => item.chapterId === ch.id);
+        <div className="w-full space-y-6">
+            {/* Chapters Table (Responsive: No Horizontal Scroll on Mobile) */}
+            <div className="w-full rounded-2xl border border-border/80 bg-card overflow-hidden shadow-2xs">
+                <table className="w-full border-collapse">
+                    <thead>
+                        <tr className="border-b border-border bg-muted/40 text-left">
+                            <th className="py-3.5 px-4 sm:px-6 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                                Chapter
+                            </th>
+                            <th className="py-3.5 px-4 sm:px-6 text-xs font-bold uppercase tracking-wider text-muted-foreground text-right w-28 sm:w-44">
+                                Action
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/40">
+                        {subject.chapters.map((ch: any) => {
+                            const hasFreeTopic = (ch.contents || []).some((c: any) => Boolean(c.isFree));
+                            const hasTopicUnlock = (ch.contents || []).some((c: any) => unlockedSet.has(c.id));
+                            const unlocked = hasFreeTopic || hasAccess;
+                            const canViewSomething = unlocked || hasTopicUnlock;
 
-                        return (
-                            <tr key={ch.id} className="border-b border-border/50 hover:bg-muted/50 transition-colors">
-                                <td className="py-4 px-4">
-                                    <Link href={`/${subjectSlug}/${ch.id}`} className="font-medium text-sm hover:text-primary hover:underline">
-                                        {ch.title}
-                                    </Link>
-                                </td>
-                                <td className="py-4 px-4 text-center">
-                                    {unlocked ? (
-                                        <Link href={`/${subjectSlug}/${ch.id}?tab=NOTES`} className="inline-flex items-center gap-1 text-sm text-primary hover:underline">
-                                            <Eye className="h-3.5 w-3.5" /> View
+                            return (
+                                <tr
+                                    key={ch.id}
+                                    className="hover:bg-muted/30 transition-colors"
+                                >
+                                    <td className="py-3.5 sm:py-4 px-4 sm:px-6 align-middle">
+                                        <Link
+                                            href={`/${subjectSlug}/${ch.id}`}
+                                            className="font-semibold text-sm sm:text-base text-foreground hover:text-primary transition-colors block break-words"
+                                        >
+                                            {ch.title}
                                         </Link>
-                                    ) : (
-                                        <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
-                                            <Lock className="h-3.5 w-3.5" /> Locked
-                                        </span>
-                                    )}
-                                </td>
-                                <td className="py-4 px-4 text-center">
-                                    {unlocked ? (
-                                        <Link href={`/${subjectSlug}/${ch.id}?tab=TEST_PAPER`} className="inline-flex items-center gap-1 text-sm text-secondary hover:underline">
-                                            <FileText className="h-3.5 w-3.5" /> Attempt
-                                        </Link>
-                                    ) : (
-                                        <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
-                                            <Lock className="h-3.5 w-3.5" /> Locked
-                                        </span>
-                                    )}
-                                </td>
-                                <td className="py-4 px-4 text-center">
-                                    {unlocked ? (
-                                        <span className="inline-block px-2.5 py-0.5 rounded-full bg-secondary/10 text-secondary text-xs font-semibold">{isFree ? 'FREE' : 'UNLOCKED'}</span>
-                                    ) : (
-                                        <Link href="/pricing">
-                                            <span className="inline-block px-2.5 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-semibold cursor-pointer hover:bg-primary/20 transition-colors">Premium</span>
-                                        </Link>
-                                    )}
-                                </td>
-                                <td className="py-4 px-4 text-center">
-                                    {unlocked ? (
-                                        inCart ? (
-                                            <span className="inline-flex items-center gap-1 text-sm text-secondary font-medium">
-                                                <Check className="h-4 w-4" /> Added
-                                            </span>
+                                    </td>
+                                    <td className="py-3.5 sm:py-4 px-4 sm:px-6 text-right align-middle whitespace-nowrap">
+                                        {canViewSomething ? (
+                                            <div className="inline-flex items-center gap-1.5">
+                                                <Link
+                                                    href={`/${subjectSlug}/${ch.id}`}
+                                                    className="w-24 h-9 inline-flex items-center justify-center gap-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 shadow-2xs hover:border-slate-300"
+                                                >
+                                                    <Eye className="h-3.5 w-3.5 text-slate-600" />
+                                                    <span>View</span>
+                                                </Link>
+                                            </div>
                                         ) : (
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                className="h-8 text-xs gap-1.5"
-                                                onClick={() => handleAddToCart(ch.id)}
-                                                disabled={addingToCartId === ch.id}
+                                            <button
+                                                type="button"
+                                                onClick={() => handleOpenUnlock(ch)}
+                                                className="w-24 h-9 inline-flex items-center justify-center gap-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-slate-100 hover:bg-amber-50 hover:border-amber-300 hover:text-amber-800 text-slate-700 border border-slate-200 shadow-2xs cursor-pointer"
                                             >
-                                                {addingToCartId === ch.id ? (
-                                                    <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-                                                ) : (
-                                                    <ShoppingCart className="h-3.5 w-3.5" />
-                                                )}
-                                                {addingToCartId === ch.id ? "Adding..." : "Add to Cart"}
-                                            </Button>
-                                        )
-                                    ) : (
-                                        <span className="text-sm text-muted-foreground/60 italic text-xs">Unlock to Order</span>
-                                    )}
-                                </td>
-                            </tr>
-                        )
-                    })}
-                </tbody>
-            </table>
+                                                <Lock className="h-3.5 w-3.5 text-amber-600" />
+                                                <span>Unlock</span>
+                                            </button>
+                                        )}
+                                    </td>
+                                </tr>
+                            );
+                        })}
+                    </tbody>
+                </table>
+            </div>
 
             {/* Upgrade CTA — only show if user doesn't have access */}
             {!hasAccess && (
                 <div className="mt-8 card-academic bg-accent/30 flex flex-col sm:flex-row items-center justify-between gap-4">
                     <div>
                         <h3 className="font-bold mb-1">Unlock All Chapters</h3>
-                        <p className="text-sm text-muted-foreground">Get full access to notes, test papers, and order physical books.</p>
+                        <p className="text-sm text-muted-foreground">Get full access to notes, test papers, or pick individual topics to unlock.</p>
                     </div>
-                    <NavButton href="/pricing">
+                    <NavButton href={board === "IGCSE" ? "/pricing/igcse" : "/pricing"}>
                         Upgrade Now <ArrowRight className="ml-1.5 h-4 w-4" />
                     </NavButton>
                 </div>
@@ -143,12 +149,14 @@ export default function SubjectClient({ subject, hasAccess, subjectSlug }: Subje
                         </p>
                     </div>
                 </div>
-                <a
-                    href="mailto:itestpapers@gmail.com?subject=Request%20for%20Solutions%20-%20ICSE"
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-border hover:border-primary/40 text-foreground font-semibold text-xs sm:text-sm shadow-xs hover:bg-accent transition-colors shrink-0"
-                >
-                    <Mail className="h-4 w-4 text-primary" /> Email for Solutions
-                </a>
+                <div className="w-full sm:w-auto flex justify-center sm:justify-end shrink-0 pt-1 sm:pt-0">
+                    <a
+                        href="mailto:itestpapers@gmail.com?subject=Request%20for%20Solutions%20-%20ICSE"
+                        className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-white border border-border hover:border-primary/40 text-foreground font-semibold text-xs sm:text-sm shadow-xs hover:bg-accent transition-colors"
+                    >
+                        <Mail className="h-4 w-4 text-primary" /> Email for Solutions
+                    </a>
+                </div>
             </div>
         </div>
     );

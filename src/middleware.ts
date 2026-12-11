@@ -12,6 +12,8 @@ export default auth((req) => {
         const publicApiRoutes = [
             "/api/auth",
             "/api/subjects",
+            "/api/social-links",
+            "/api/payment/status",
         ]
 
         const isPublicApi = publicApiRoutes.some(route => pathname.startsWith(route))

@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { auth } from "@/auth";
+import { getPricingRates } from "@/lib/pricing";
+import { getUserUnlockedContentIds } from "@/lib/topic-unlocks";
 import fs from "fs";
 import path from "path";
 import { Mail } from "lucide-react";
@@ -34,30 +36,44 @@ const ChapterPage = async ({ params }: ChapterPageProps) => {
 
     const { subject } = chapter;
 
-    // Determine user access
+    // Determine user subscription access (individual topic free status is controlled by Content.isFree)
     const session = await auth();
     let hasAccess = false;
+    const currentBoard = (subject as any).board || (subjectSlug.startsWith("igcse-") ? "IGCSE" : "ICSE");
 
-    // First chapter is free
-    const isFree = chapter.order === 1;
-
-    if (isFree) {
-        hasAccess = true;
-    } else if (session?.user?.id) {
+    if (session?.user?.id) {
         const subscription = await prisma.subscription.findFirst({
             where: {
                 userId: session.user.id,
                 isActive: true,
                 endsAt: { gt: new Date() },
-                OR: [
-                    { planType: "FULL_ACCESS", class: null }, // Combo (All Classes)
-                    { planType: "FULL_ACCESS", class: subject.class }, // Premium (Specific Class)
-                    { subjectId: subject.id } // Specific Subject
-                ]
+                OR: currentBoard === "IGCSE"
+                    ? [
+                        { planType: "IGCSE_FULL" },
+                        { planType: "FULL_ACCESS", class: null },
+                        { subjectId: subject.id }
+                    ]
+                    : [
+                        { planType: "FULL_ACCESS", class: null }, // Combo (All Classes)
+                        { planType: "FULL_ACCESS", class: subject.class }, // Premium (Specific Class)
+                        { subjectId: subject.id } // Specific Subject
+                    ]
             }
         });
         if (subscription) hasAccess = true;
     }
+
+    const [unlockedContentIds, contentPriceRows, pricingRates] = await Promise.all([
+        getUserUnlockedContentIds(session?.user?.id),
+        prisma.$queryRawUnsafe<Array<{ id: string; price: number | null }>>(
+            'SELECT id, price FROM "Content" WHERE "chapterId" = $1',
+            chapter.id
+        ),
+        getPricingRates(),
+    ]);
+    const contentPriceMap = new Map(
+        contentPriceRows.map((r) => [r.id, r.price !== null && r.price !== undefined ? Number(r.price) : null])
+    );
 
     // Query configured slots for this subject
     let subjectSlots: string[] = ['NOTES', 'TEST_PAPER'];
@@ -95,7 +111,10 @@ const ChapterPage = async ({ params }: ChapterPageProps) => {
                 fileUrl: found.fileUrl,
                 isFree: found.isFree,
                 exists: fileExists,
-                isComingSoon: false
+                isComingSoon: false,
+                hasTopicAccess: hasAccess || found.isFree || unlockedContentIds.has(found.id),
+                isPaidUnlocked: hasAccess || unlockedContentIds.has(found.id),
+                price: contentPriceMap.get(found.id) ?? null
             };
         } else {
             return {
@@ -105,7 +124,10 @@ const ChapterPage = async ({ params }: ChapterPageProps) => {
                 fileUrl: "",
                 isFree: true,
                 exists: false,
-                isComingSoon: true
+                isComingSoon: true,
+                hasTopicAccess: true,
+                isPaidUnlocked: hasAccess,
+                price: null
             };
         }
     });
@@ -130,6 +152,14 @@ const ChapterPage = async ({ params }: ChapterPageProps) => {
                     <ChapterViewerClient
                         contents={finalContents}
                         hasPremiumAccess={hasAccess}
+                        chapterId={chapter.id}
+                        chapterTitle={chapter.title}
+                        subjectName={subject.name}
+                        subjectClass={subject.class}
+                        board={currentBoard}
+                        subjectSlug={subjectSlug}
+                        printedStandardPrice={pricingRates.PRINTED_COPY_STANDARD}
+                        printedUnlockedPrice={pricingRates.PRINTED_COPY_UNLOCKED}
                     />
                 ) : (
                     <div className="text-center py-12 card-academic bg-slate-50 border-dashed">

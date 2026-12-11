@@ -3,6 +3,10 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import Razorpay from "razorpay";
 import crypto from "crypto";
+import { validatePhoneNumber } from "@/lib/phone";
+import { isPaymentServiceEnabled, PAYMENT_DISABLED_MESSAGE } from "@/lib/payment-config";
+import { getPricingRates } from "@/lib/pricing";
+import { getPrintedCopyEligibility, resolvePrintedCopyPrice } from "@/lib/printed-price";
 
 // Helper function to generate a unique order number
 const generateOrderNumber = () => {
@@ -19,24 +23,76 @@ export async function POST(req: NextRequest) {
         const body = await req.json();
         const { fullName, phone, address, city, state, pincode, paymentMethod } = body;
 
+        if (paymentMethod === "ONLINE" && !isPaymentServiceEnabled()) {
+            return NextResponse.json(
+                { success: false, code: "PAYMENT_DISABLED", error: PAYMENT_DISABLED_MESSAGE },
+                { status: 403 }
+            );
+        }
+
         // Basic validation
         if (!fullName || !phone || !address || !city || !state || !pincode || !paymentMethod) {
             return NextResponse.json({ success: false, error: "Missing required fields" }, { status: 400 });
         }
 
-        // Fetch user's cart items
+        const phoneCheck = validatePhoneNumber(String(phone));
+        if (!phoneCheck.valid) {
+            return NextResponse.json({ success: false, error: phoneCheck.error || "Invalid phone number" }, { status: 400 });
+        }
+
+        // Fetch user's cart items with chapter/subject metadata
         const cartItems = await prisma.cartItem.findMany({
-            where: { userId: session.user.id }
+            where: { userId: session.user.id },
+            include: {
+                chapter: {
+                    include: {
+                        subject: {
+                            select: { id: true, class: true }
+                        }
+                    }
+                }
+            }
         });
 
         if (cartItems.length === 0) {
             return NextResponse.json({ success: false, error: "Cart is empty" }, { status: 400 });
         }
 
-        // Calculate total (₹99 per chapter + ₹60 delivery)
-        const chapterPrice = 99;
+        const [rates, eligibility] = await Promise.all([
+            getPricingRates(),
+            getPrintedCopyEligibility(session.user.id),
+        ]);
+
+        // Fetch board metadata for subjects
+        const subjectIds = Array.from(new Set(cartItems.map(i => i.chapter.subjectId)));
+        const subjectBoardRows = subjectIds.length > 0
+            ? await prisma.$queryRawUnsafe<Array<{ id: string; board: string | null }>>(
+                'SELECT id, COALESCE(board, \'ICSE\') as board FROM "Subject" WHERE id = ANY($1::text[])',
+                subjectIds
+            )
+            : [];
+        const boardMap = new Map(subjectBoardRows.map(r => [r.id, r.board || "ICSE"]));
+
+        const pricedCartItems = cartItems.map(item => {
+            const matType = (item as any).materialType || "NOTES";
+            const { price } = resolvePrintedCopyPrice({
+                eligibility,
+                rates,
+                chapterId: item.chapterId,
+                materialType: matType,
+                subjectId: item.chapter.subjectId,
+                subjectClass: item.chapter.subject.class,
+                board: boardMap.get(item.chapter.subjectId) || "ICSE",
+            });
+            return {
+                item,
+                matType,
+                price,
+            };
+        });
+
         const deliveryFee = 60;
-        const itemsTotal = cartItems.reduce((acc, item) => acc + (chapterPrice * item.quantity), 0);
+        const itemsTotal = pricedCartItems.reduce((acc, entry) => acc + (entry.price * entry.item.quantity), 0);
         const finalTotal = itemsTotal + deliveryFee;
 
         // Create the initial Order Record in DB (Status: PENDING)
@@ -50,16 +106,18 @@ export async function POST(req: NextRequest) {
                 paymentMethod: paymentMethod as "COD" | "ONLINE",
                 status: paymentMethod === "COD" ? "PROCESSING" : "PENDING", // COD is immediately processing
                 fullName,
-                phone,
+                phone: phoneCheck.e164,
                 address,
                 city,
                 state,
                 pincode,
                 items: {
-                    create: cartItems.map(item => ({
+                    create: pricedCartItems.map(({ item, matType, price }) => ({
                         chapterId: item.chapterId,
                         quantity: item.quantity,
-                        priceAt: chapterPrice
+                        priceAt: price,
+                        materialType: matType,
+                        title: (item as any).title || null
                     }))
                 }
             },

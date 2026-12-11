@@ -86,43 +86,53 @@ export default function OrderTable({ initialOrders }: { initialOrders: Order[] }
                 <div className="grid gap-6">
                     {orders.map((order) => (
                         <Card key={order.id} className="overflow-hidden border-border/50 shadow-sm hover:shadow-md transition-shadow">
-                            <div className="p-4 bg-muted/30 border-b border-border/50 flex flex-wrap items-center justify-between gap-4">
-                                <div className="flex items-center gap-3">
-                                    <div className="bg-primary/10 p-2 rounded-lg">
-                                        <Package className="h-4 w-4 text-primary" />
+                            <div className="p-4 bg-muted/30 border-b border-border/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div className="flex items-center justify-between sm:justify-start gap-3 w-full sm:w-auto">
+                                    <div className="flex items-center gap-2.5">
+                                        <div className="bg-primary/10 p-2 rounded-lg shrink-0">
+                                            <Package className="h-4 w-4 text-primary" />
+                                        </div>
+                                        <div>
+                                            <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Order ID</span>
+                                            <p className="font-bold text-sm text-foreground">#{order.orderNumber}</p>
+                                        </div>
                                     </div>
-                                    <div>
-                                        <span className="text-xs text-muted-foreground uppercase font-semibold">Order ID</span>
-                                        <p className="font-bold text-sm">#{order.orderNumber}</p>
-                                    </div>
+                                    <Badge variant={getStatusVariant(order.status)} className="capitalize px-2.5 py-0.5 text-xs sm:hidden">
+                                        {updatingId === order.id ? "Updating..." : order.status.toLowerCase()}
+                                    </Badge>
                                 </div>
-                                <div className="flex items-center gap-4">
-                                    <div className="text-right">
-                                        <span className="text-xs text-muted-foreground uppercase font-semibold">Date</span>
-                                        <div className="flex items-center gap-1.5 text-sm">
-                                            <Clock className="h-3.5 w-3.5 text-muted-foreground" />
+
+                                <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 pt-2.5 sm:pt-0 border-t sm:border-t-0 border-border/40">
+                                    <div className="text-left sm:text-right">
+                                        <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">Date</span>
+                                        <div className="flex items-center gap-1 text-xs text-foreground font-medium mt-0.5">
+                                            <Clock className="h-3 w-3 text-muted-foreground" />
                                             {format(new Date(order.createdAt), "dd MMM yyyy")}
                                         </div>
                                     </div>
-                                    <div className="h-8 w-[1px] bg-border/50" />
-                                    <div className="flex flex-col gap-1.5">
-                                        <span className="text-xs text-muted-foreground uppercase font-semibold">Update Status</span>
-                                        <select
-                                            className="text-xs bg-background border border-border rounded px-2 py-1 outline-none focus:ring-1 focus:ring-primary disabled:opacity-50"
-                                            value={order.status}
-                                            onChange={(e) => handleStatusUpdate(order.id, e.target.value as DeliveryOrderStatus)}
-                                            disabled={updatingId === order.id || order.status === "CANCELLED"}
-                                        >
-                                            {Object.values(DeliveryOrderStatus).map(status => (
-                                                <option key={status} value={status} disabled={status === "CANCELLED" && order.status !== "CANCELLED"}>
-                                                    {status}
-                                                </option>
-                                            ))}
-                                        </select>
+
+                                    <div className="hidden sm:block h-7 w-[1px] bg-border/60" />
+
+                                    <div className="flex items-center gap-2">
+                                        <div className="flex flex-col gap-0.5">
+                                            <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider hidden sm:block">Update Status</span>
+                                            <select
+                                                className="text-xs bg-background border border-border rounded-lg px-2.5 py-1.5 outline-none focus:ring-1 focus:ring-primary disabled:opacity-50 font-medium"
+                                                value={order.status}
+                                                onChange={(e) => handleStatusUpdate(order.id, e.target.value as DeliveryOrderStatus)}
+                                                disabled={updatingId === order.id || order.status === "CANCELLED"}
+                                            >
+                                                {Object.values(DeliveryOrderStatus).map(status => (
+                                                    <option key={status} value={status} disabled={status === "CANCELLED" && order.status !== "CANCELLED"}>
+                                                        {status}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                        <Badge variant={getStatusVariant(order.status)} className="capitalize px-3 py-1 hidden sm:inline-flex">
+                                            {updatingId === order.id ? "Updating..." : order.status.toLowerCase()}
+                                        </Badge>
                                     </div>
-                                    <Badge variant={getStatusVariant(order.status)} className="capitalize px-3 py-1">
-                                        {updatingId === order.id ? "Updating..." : order.status.toLowerCase()}
-                                    </Badge>
                                 </div>
                             </div>
 

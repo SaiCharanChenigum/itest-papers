@@ -1,16 +1,11 @@
 import { prisma } from "@/lib/db";
+import {
+    DEFAULT_PRICING_RATES,
+    PLAN_LABELS,
+    type PricingRates,
+} from "@/lib/pricing-config";
 
-export interface PricingRates {
-    CLASS_9_FULL: number;
-    CLASS_10_FULL: number;
-    ALL_ACCESS: number;
-}
-
-export const DEFAULT_PRICING_RATES: PricingRates = {
-    CLASS_9_FULL: 299,
-    CLASS_10_FULL: 299,
-    ALL_ACCESS: 499,
-};
+export { DEFAULT_PRICING_RATES, PLAN_LABELS, type PricingRates };
 
 /**
  * Fetch dynamic pricing rates from Neon PostgreSQL.
@@ -31,7 +26,6 @@ export async function getPricingRates(): Promise<PricingRates> {
         return rates;
     } catch (e) {
         console.error("Failed to fetch dynamic pricing rates, using fallback:", e);
-        return DEFAULT_PRICING_RATES;
+        return { ...DEFAULT_PRICING_RATES };
     }
 }
-

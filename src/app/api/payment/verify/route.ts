@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/auth"
 import { prisma } from "@/lib/db"
 import { verifyRazorpaySignature } from "@/lib/razorpay"
+import { grantTopicUnlocks } from "@/lib/topic-unlocks"
 
 /**
  * POST /api/payment/verify
@@ -64,8 +65,34 @@ export async function POST(request: NextRequest) {
             }
         })
 
-        // Check for an existing active subscription for this plan to support renewal
         const startsAt = new Date()
+
+        // If this was a custom topic unlock payment, grant 1-year access to each selected topic PDF
+        // (Do not create a Subscription record for single-topic unlocks)
+        if (payment.planType === "TOPIC") {
+            try {
+                const topicRows = await prisma.$queryRawUnsafe<Array<{ topicIds: string[] | null }>>(
+                    'SELECT "topicIds" FROM "Payment" WHERE id = $1 LIMIT 1',
+                    payment.id
+                )
+                const topicIds = topicRows[0]?.topicIds || []
+                if (topicIds.length > 0) {
+                    await grantTopicUnlocks(session.user.id, topicIds, payment.id)
+                }
+            } catch (topicErr) {
+                console.error("Failed to grant topic unlocks after payment:", topicErr)
+            }
+
+            return NextResponse.json({
+                success: true,
+                data: {
+                    topicUnlock: true,
+                    startsAt,
+                }
+            })
+        }
+
+        // Check for an existing active subscription for this plan to support renewal
         const existingSub = await prisma.subscription.findFirst({
             where: {
                 userId: session.user.id,

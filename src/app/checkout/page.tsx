@@ -6,6 +6,9 @@ import { useSession } from "next-auth/react";
 import { useCart } from "@/context/CartContext";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { PhoneInput } from "@/components/ui/PhoneInput";
+import { validatePhoneNumber } from "@/lib/phone";
+import { ensurePaymentServiceEnabled } from "@/lib/payment-client";
 import { Copy, CreditCard, ChevronLeft, MapPin, Edit2 } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -67,6 +70,14 @@ export default function CheckoutPage() {
 
     const handleCheckout = async (e: React.FormEvent) => {
         e.preventDefault();
+
+        const phoneCheck = validatePhoneNumber(formData.phone);
+        if (!phoneCheck.valid) {
+            toast.error(phoneCheck.error || "Please enter a valid mobile number.");
+            setIsEditingAddress(true);
+            return;
+        }
+
         setLoading(true);
 
         try {
@@ -88,6 +99,12 @@ export default function CheckoutPage() {
                 }
             } else {
                 // Handle Razorpay Online Payment
+                const paymentEnabled = await ensurePaymentServiceEnabled();
+                if (!paymentEnabled) {
+                    setLoading(false);
+                    return;
+                }
+
                 const res = await fetch("/api/checkout", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
@@ -225,7 +242,12 @@ export default function CheckoutPage() {
                                         </div>
                                         <div className="space-y-2">
                                             <label className="text-sm font-medium">Phone Number</label>
-                                            <Input required type="tel" name="phone" value={formData.phone} onChange={handleChange} placeholder="9876543210" />
+                                            <PhoneInput
+                                                required
+                                                name="phone"
+                                                value={formData.phone}
+                                                onChange={(val) => setFormData({ ...formData, phone: val })}
+                                            />
                                         </div>
                                     </div>
                                     <div className="space-y-2">

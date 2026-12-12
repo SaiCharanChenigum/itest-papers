@@ -1,19 +1,26 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/Label";
 
-const LoginPage = () => {
+function LoginForm() {
     const router = useRouter();
+    const searchParams = useSearchParams();
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [error, setError] = useState("");
     const [isLoading, setIsLoading] = useState(false);
+
+    useEffect(() => {
+        if (searchParams.get("blocked") === "true") {
+            setError("Your account has been blocked by the administrator.");
+        }
+    }, [searchParams]);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -28,12 +35,16 @@ const LoginPage = () => {
             });
 
             if (result?.error) {
-                setError("Invalid email or password");
+                if (result.code === "ACCOUNT_BLOCKED" || result.error.includes("ACCOUNT_BLOCKED")) {
+                    setError("Your account has been blocked by the administrator.");
+                } else {
+                    setError("Invalid email or password");
+                }
             } else {
                 router.push("/");
                 router.refresh();
             }
-        } catch (err) {
+        } catch {
             setError("An error occurred during login");
         } finally {
             setIsLoading(false);
@@ -67,6 +78,12 @@ const LoginPage = () => {
             </div>
         </section>
     );
-};
+}
 
-export default LoginPage;
+export default function LoginPage() {
+    return (
+        <Suspense fallback={<div className="section-padding text-center text-sm text-muted-foreground">Loading...</div>}>
+            <LoginForm />
+        </Suspense>
+    );
+}

@@ -4,7 +4,21 @@ import type { NextRequest } from "next/server"
 
 export default auth((req) => {
     const isLoggedIn = !!req.auth
+    const isBlocked = Boolean((req.auth?.user as any)?.isBlocked)
     const { pathname } = req.nextUrl
+
+    // Block access for blocked users
+    if (isLoggedIn && isBlocked) {
+        if (pathname.startsWith("/api") && !pathname.startsWith("/api/auth")) {
+            return NextResponse.json(
+                { error: "Your account has been blocked by the administrator." },
+                { status: 403 }
+            )
+        }
+        if (!pathname.startsWith("/login") && !pathname.startsWith("/api/auth")) {
+            return NextResponse.redirect(new URL("/login?blocked=true", req.url))
+        }
+    }
 
     // Protect API routes (except public ones)
     if (pathname.startsWith("/api")) {

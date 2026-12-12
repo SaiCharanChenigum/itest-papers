@@ -24,15 +24,15 @@ const Header = () => {
   const pathname = usePathname();
   const { cartCount } = useCart();
 
-  // Do not render the public student header on admin pages (admin has its own dedicated portal shell)
-  if (pathname?.startsWith("/admin")) {
-    return null;
-  }
-
   // Close mobile drawer whenever the page changes (navigation complete)
   useEffect(() => {
     setMobileOpen(false);
   }, [pathname]);
+
+  // Do not render the public student header on admin pages (admin has its own dedicated portal shell)
+  if (pathname?.startsWith("/admin")) {
+    return null;
+  }
 
   return (
     <header className="sticky top-0 z-50">

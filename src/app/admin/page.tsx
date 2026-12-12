@@ -11,6 +11,8 @@ import HeroImageManager from "@/components/admin/HeroImageManager";
 import BannerStudio from "@/components/admin/BannerStudio";
 import SocialLinksManager from "@/components/admin/SocialLinksManager";
 import BlogManager from "@/components/admin/BlogManager";
+import UsersTable, { type AdminUserRecord } from "@/components/admin/UsersTable";
+import { AdminSectionPanel } from "@/components/admin/AdminShell";
 import { getPricingRates } from "@/lib/pricing";
 import { getHeroImageUrl } from "@/lib/hero";
 import { getHomepageBanner } from "@/lib/banner";
@@ -149,10 +151,57 @@ export default async function AdminPage() {
     // Fetch all blog posts
     const initialBlogPosts = await getAllBlogPosts({ publishedOnly: false });
 
+    // Fetch all registered users with read-only metadata & block status
+    let serializedUsers: AdminUserRecord[] = [];
+    try {
+        await prisma.$executeRawUnsafe(
+            'ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "isBlocked" BOOLEAN NOT NULL DEFAULT false'
+        );
+        const userRows = await prisma.$queryRawUnsafe<Array<{
+            id: string;
+            name: string | null;
+            email: string;
+            phone: string | null;
+            role: string;
+            isBlocked: boolean;
+            createdAt: Date;
+            subscriptionCount: number;
+            orderCount: number;
+        }>>(`
+            SELECT
+                u.id,
+                u.name,
+                u.email,
+                u.phone,
+                u.role::text as role,
+                COALESCE(u."isBlocked", false) as "isBlocked",
+                u."createdAt",
+                (SELECT COUNT(*)::int FROM "Subscription" s WHERE s."userId" = u.id) as "subscriptionCount",
+                (SELECT COUNT(*)::int FROM "delivery_orders" o WHERE o."userId" = u.id) as "orderCount"
+            FROM "User" u
+            ORDER BY u."createdAt" DESC
+        `);
+
+        serializedUsers = userRows.map((u) => ({
+            id: u.id,
+            name: u.name,
+            email: u.email,
+            phone: u.phone,
+            role: u.role,
+            isBlocked: Boolean(u.isBlocked),
+            createdAt: new Date(u.createdAt).toISOString(),
+            subscriptionCount: Number(u.subscriptionCount || 0),
+            orderCount: Number(u.orderCount || 0),
+        }));
+    } catch (e) {
+        console.error("Failed to fetch registered users:", e);
+    }
+
     return (
-        <div className="space-y-12 pb-16">
+        <div className="pb-16">
             {/* Orders Section */}
-            <section id="orders" className="space-y-6 scroll-mt-24">
+            <AdminSectionPanel id="orders">
+            <section id="orders" className="space-y-6">
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     <div>
                         <h1 className="text-2xl sm:text-3xl font-bold flex items-center gap-3 text-slate-900">
@@ -169,9 +218,18 @@ export default async function AdminPage() {
 
                 <OrderTable initialOrders={serializedOrders} />
             </section>
+            </AdminSectionPanel>
+
+            {/* Registered Users Section */}
+            <AdminSectionPanel id="users">
+            <section id="users">
+                <UsersTable initialUsers={serializedUsers} currentAdminId={session.user.id} />
+            </section>
+            </AdminSectionPanel>
 
             {/* Student Subscriptions & 1-Year Expiries Section */}
-            <section id="subscriptions" className="space-y-6 scroll-mt-24">
+            <AdminSectionPanel id="subscriptions">
+            <section id="subscriptions" className="space-y-6">
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     <div>
                         <h2 className="text-2xl font-bold flex items-center gap-3 text-slate-900">
@@ -190,41 +248,56 @@ export default async function AdminPage() {
 
                 <SubscriptionTable initialSubscriptions={serializedSubscriptions} />
             </section>
+            </AdminSectionPanel>
 
             {/* Subscription Pricing Rates Section */}
-            <section id="pricing-rates" className="scroll-mt-24">
+            <AdminSectionPanel id="pricing-rates">
+            <section id="pricing-rates">
                 <PricingRateManager initialRates={initialRates} />
             </section>
+            </AdminSectionPanel>
 
             {/* Homepage Hero Image Section */}
-            <section id="hero-image" className="scroll-mt-24">
+            <AdminSectionPanel id="hero-image">
+            <section id="hero-image">
                 <HeroImageManager initialHeroImage={initialHeroImage} />
             </section>
+            </AdminSectionPanel>
 
             {/* Homepage Custom Canvas Banner Section */}
-            <section id="homepage-banner" className="scroll-mt-24">
+            <AdminSectionPanel id="homepage-banner">
+            <section id="homepage-banner">
                 <BannerStudio initialBanner={initialBanner} />
             </section>
+            </AdminSectionPanel>
 
             {/* Homepage Material Previews Section */}
-            <section id="preview-materials" className="scroll-mt-24">
+            <AdminSectionPanel id="preview-materials">
+            <section id="preview-materials">
                 <MaterialPreviewManager initialPreviews={initialPreviews} />
             </section>
+            </AdminSectionPanel>
 
             {/* Curriculum & Content Management Section */}
-            <section id="content-manager" className="scroll-mt-24">
+            <AdminSectionPanel id="content-manager">
+            <section id="content-manager">
                 <ContentManagerClient initialSubjects={subjectsWithSlots} />
             </section>
+            </AdminSectionPanel>
 
             {/* Blog Management Section */}
-            <section id="blogs" className="scroll-mt-24">
+            <AdminSectionPanel id="blogs">
+            <section id="blogs">
                 <BlogManager initialPosts={initialBlogPosts} />
             </section>
+            </AdminSectionPanel>
 
             {/* Footer Social Media Links Section */}
-            <section id="social-links" className="scroll-mt-24">
+            <AdminSectionPanel id="social-links">
+            <section id="social-links">
                 <SocialLinksManager initialLinks={initialSocialLinks} />
             </section>
+            </AdminSectionPanel>
         </div>
     );
 }

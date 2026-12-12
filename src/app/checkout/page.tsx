@@ -351,7 +351,10 @@ export default function CheckoutPage() {
                             </Button>
 
                             <p className="text-xs text-center text-muted-foreground mt-4">
-                                By placing this order, you agree to our Terms of Service & Shipping Policy.
+                                By placing this order, you agree to our{" "}
+                                <Link href="/terms" className="underline hover:text-foreground">Terms &amp; Conditions</Link>{" "}
+                                &amp;{" "}
+                                <Link href="/refund-policy" className="underline hover:text-foreground">Refund Policy</Link>.
                             </p>
                         </div>
                     </div>

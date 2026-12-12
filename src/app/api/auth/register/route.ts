@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic"
 
 export async function POST(req: Request) {
     try {
-        const { name, email, phone, password } = await req.json()
+        const { name, email, phone, classLevel, password } = await req.json()
 
         if (!email || !password) {
             return NextResponse.json(
@@ -41,7 +41,7 @@ export async function POST(req: Request) {
 
         const hashedPassword = await hash(password, 10)
 
-        await prisma.user.create({
+        const newUser = await prisma.user.create({
             data: {
                 name,
                 email,
@@ -50,6 +50,24 @@ export async function POST(req: Request) {
                 role: "STUDENT",
             },
         })
+
+        if (classLevel) {
+            const parsedClass = Number(classLevel)
+            if (!isNaN(parsedClass)) {
+                try {
+                    await prisma.$executeRawUnsafe(
+                        'ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "classLevel" INTEGER'
+                    )
+                    await prisma.$executeRawUnsafe(
+                        'UPDATE "User" SET "classLevel" = $1 WHERE id = $2',
+                        parsedClass,
+                        newUser.id
+                    )
+                } catch {
+                    // Ignore if column update fails
+                }
+            }
+        }
 
         return NextResponse.json(
             { message: "User created successfully" },

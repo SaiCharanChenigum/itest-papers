@@ -20,6 +20,7 @@ model User {
   password      String?   // For email/password authentication fallback
   role          UserRole  @default(STUDENT)
   phone         String?
+  isBlocked     Boolean   @default(false)
 
   // Password reset
   resetToken       String?   @unique

@@ -102,6 +102,8 @@ const Footer = () => {
                             <li><Link href="/about" className="hover:text-primary-foreground transition-colors">About Us</Link></li>
                             <li><Link href="/contact" className="hover:text-primary-foreground transition-colors">Contact</Link></li>
                             <li><Link href="/privacy-policy" className="hover:text-primary-foreground transition-colors">Privacy Policy</Link></li>
+                            <li><Link href="/terms" className="hover:text-primary-foreground transition-colors">Terms &amp; Conditions</Link></li>
+                            <li><Link href="/refund-policy" className="hover:text-primary-foreground transition-colors">Refund Policy</Link></li>
                         </ul>
                     </div>
                 </div>

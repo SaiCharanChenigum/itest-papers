@@ -40,6 +40,7 @@ const RegisterPage = () => {
                     name: form.name,
                     email: form.email,
                     phone: phoneCheck.e164,
+                    classLevel: form.classLevel ? Number(form.classLevel) : null,
                     password: form.password,
                 }),
             });

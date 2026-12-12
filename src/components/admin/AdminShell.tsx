@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { createContext, useContext, useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
@@ -15,6 +15,7 @@ import {
     BookOpen,
     Share2,
     Newspaper,
+    Users,
     User,
     LogOut,
     Menu,
@@ -36,6 +37,7 @@ interface AdminShellProps {
 
 const navItems = [
     { id: "orders", label: "Orders", fullLabel: "Delivery Orders", icon: Package, badge: "Physical" },
+    { id: "users", label: "Users", fullLabel: "Registered Users", icon: Users },
     { id: "subscriptions", label: "Subscriptions", fullLabel: "Student Subscriptions", icon: Crown, badge: "1-Year" },
     { id: "pricing-rates", label: "Pricing", fullLabel: "Pricing Rates", icon: IndianRupee },
     { id: "hero-image", label: "Hero Image", fullLabel: "Hero Image", icon: Sparkles },
@@ -46,16 +48,26 @@ const navItems = [
     { id: "social-links", label: "Social Links", fullLabel: "Social Links", icon: Share2 },
 ];
 
+const AdminSectionContext = createContext<string>("orders");
+
+export function AdminSectionPanel({ id, children }: { id: string; children: React.ReactNode }) {
+    const activeSection = useContext(AdminSectionContext);
+    if (activeSection !== id) return null;
+    return <>{children}</>;
+}
+
 export default function AdminShell({ user, children }: AdminShellProps) {
     const [mobileOpen, setMobileOpen] = useState(false);
     const [activeSection, setActiveSection] = useState("orders");
     const pathname = usePathname();
 
-    // Track active hash / scroll target
+    // Track active hash / URL target
     useEffect(() => {
         const handleHashChange = () => {
             const hash = window.location.hash.replace("#", "");
-            if (hash) setActiveSection(hash);
+            if (hash && navItems.some((item) => item.id === hash)) {
+                setActiveSection(hash);
+            }
         };
         handleHashChange();
         window.addEventListener("hashchange", handleHashChange);
@@ -65,16 +77,12 @@ export default function AdminShell({ user, children }: AdminShellProps) {
     const scrollToSection = (id: string) => {
         setActiveSection(id);
         setMobileOpen(false);
-        const elem = document.getElementById(id);
-        if (elem) {
-            const yOffset = -90; // offset for sticky headers
-            const y = elem.getBoundingClientRect().top + window.pageYOffset + yOffset;
-            window.scrollTo({ top: y, behavior: "smooth" });
-            window.history.pushState(null, "", `#${id}`);
-        }
+        window.history.pushState(null, "", `#${id}`);
+        window.scrollTo({ top: 0, behavior: "smooth" });
     };
 
     return (
+        <AdminSectionContext.Provider value={activeSection}>
         <div className="flex min-h-screen bg-slate-50/50">
             {/* Desktop Sidebar (hidden on mobile, visible on md+) */}
             <aside className="w-64 border-r border-slate-200 bg-white hidden md:flex flex-col fixed inset-y-0 left-0 z-40">
@@ -128,19 +136,6 @@ export default function AdminShell({ user, children }: AdminShellProps) {
                         );
                     })}
 
-                    <div className="pt-4 pb-1.5 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                        Quick Links
-                    </div>
-                    <Link
-                        href="/dashboard"
-                        className="w-full flex items-center justify-between px-3.5 py-2.5 text-sm font-medium rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
-                    >
-                        <span className="flex items-center gap-3">
-                            <User className="h-4 w-4 text-slate-400" />
-                            Student Dashboard
-                        </span>
-                        <ExternalLink className="h-3.5 w-3.5 text-slate-400" />
-                    </Link>
                 </nav>
 
                 {/* Admin Profile & Logout Footer */}
@@ -267,20 +262,8 @@ export default function AdminShell({ user, children }: AdminShellProps) {
                                         </div>
                                     </div>
 
-                                    {/* Quick links & profile */}
+                                    {/* Logout button */}
                                     <div className="pt-3 space-y-2">
-                                        <Link
-                                            href="/dashboard"
-                                            onClick={() => setMobileOpen(false)}
-                                            className="w-full flex items-center justify-between px-3 py-2.5 text-sm font-medium rounded-xl text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200"
-                                        >
-                                            <span className="flex items-center gap-3">
-                                                <User className="h-4 w-4 text-slate-600" />
-                                                Switch to Student Dashboard
-                                            </span>
-                                            <ExternalLink className="h-4 w-4 text-slate-400" />
-                                        </Link>
-
                                         <button
                                             onClick={() => signOut({ callbackUrl: "/logout-success" })}
                                             className="w-full flex items-center justify-center gap-2 px-3 py-2.5 text-sm font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-xl border border-rose-200 transition-colors"
@@ -302,6 +285,7 @@ export default function AdminShell({ user, children }: AdminShellProps) {
                 </main>
             </div>
         </div>
+        </AdminSectionContext.Provider>
     );
 }
 

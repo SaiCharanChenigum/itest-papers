@@ -76,8 +76,8 @@ export const authConfig = {
                 token.role = user.role
                 token.isBlocked = (user as any).isBlocked ?? false
             }
-            // Refresh block status when running in Node.js runtime (skip Edge)
-            if (token.id && typeof process !== "undefined" && process.versions?.node) {
+            // Refresh block status only in Node.js runtime (Next.js Edge middleware cannot run Prisma)
+            if (token.id && process.env.NEXT_RUNTIME === "nodejs") {
                 try {
                     const rows = await prisma.$queryRawUnsafe<Array<{ isBlocked: boolean | null }>>(
                         'SELECT "isBlocked" FROM "User" WHERE id = $1 LIMIT 1',
